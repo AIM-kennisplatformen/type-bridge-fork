@@ -114,12 +114,36 @@ class Relation(TypeDBType):
 
     @classmethod
     def get_roles(cls) -> dict[str, Role]:
-        """Get all roles defined on this relation.
+        """Get roles defined directly on this relation (not inherited).
+
+        For schema generation, use this — child relations should NOT
+        re-declare inherited roles because TypeDB handles subtype role
+        inheritance automatically.
 
         Returns:
             Dictionary mapping role names to Role instances
         """
         return cls._roles
+
+    @classmethod
+    def get_all_roles(cls) -> dict[str, Role]:
+        """Get all roles including inherited ones from parent relations.
+
+        Traverses the MRO to collect roles from every Relation ancestor,
+        mirroring how ``get_all_attributes()`` works for attributes.
+        CRUD operations (insert, fetch, update, delete) must use this
+        method so that inherited role players are not silently dropped.
+
+        Returns:
+            Dictionary mapping role names to Role instances
+        """
+        all_roles: dict[str, Role] = {}
+        # Walk MRO in reverse so that child roles override parent roles
+        # with the same name (same precedence logic as get_all_attributes).
+        for base in reversed(cls.__mro__):
+            if hasattr(base, "_roles") and isinstance(base._roles, dict):
+                all_roles.update(dict(base._roles))
+        return all_roles
 
     def to_ast(self, var: str = "$r") -> InsertClause:
         """Generate AST InsertClause for this relation instance.
@@ -135,9 +159,11 @@ class Relation(TypeDBType):
 
         type_name = self.get_type_name()
 
-        # Build role players
+        # Build role players — use get_all_roles() to include inherited roles
+        # so that role players set on parent relation types are not silently
+        # dropped during insert.
         role_players_ast = []
-        for role_name, role in self.__class__._roles.items():
+        for role_name, role in self.__class__.get_all_roles().items():
             # Get the entity from the instance
             entity_or_list = self.__dict__.get(role_name)
             if entity_or_list is not None:
@@ -197,8 +223,9 @@ class Relation(TypeDBType):
             main_clause = f"{var_name} isa {type_name}, iid {relation_iid}"
             return MatchClauseInfo(main_clause=main_clause, extra_clauses=[], var_name=var_name)
 
-        # Fall back to role player matching
-        roles = self.__class__._roles
+        # Fall back to role player matching — use get_all_roles() so that
+        # inherited role players are included in the match clause.
+        roles = self.__class__.get_all_roles()
         role_parts = []
         extra_clauses = []
 
@@ -261,8 +288,9 @@ class Relation(TypeDBType):
             )
             return [main_pattern]
 
-        # Fall back to role player matching
-        roles = self.__class__._roles
+        # Fall back to role player matching — use get_all_roles() so that
+        # inherited role players are included in match patterns.
+        roles = self.__class__.get_all_roles()
         role_player_nodes: list[RolePlayer] = []
 
         for role_name, role in roles.items():
@@ -348,8 +376,8 @@ class Relation(TypeDBType):
     def __repr__(self) -> str:
         """Developer-friendly string representation of relation."""
         parts = []
-        # Show role players
-        for role_name in self._roles:
+        # Show role players — include inherited roles so the repr is complete
+        for role_name in self.get_all_roles():
             player = getattr(self, role_name, None)
             if player is not None:
                 parts.append(f"{role_name}={player!r}")
@@ -364,9 +392,9 @@ class Relation(TypeDBType):
         """User-friendly string representation of relation."""
         parts = []
 
-        # Show role players first (more important)
+        # Show role players first (more important) — include inherited roles
         role_parts = []
-        for role_name, role in self._roles.items():
+        for role_name, role in self.get_all_roles().items():
             player = getattr(self, role_name, None)
             # Only show role players that are actual entity instances (have _owned_attrs)
             if player is not None and hasattr(player, "_owned_attrs"):

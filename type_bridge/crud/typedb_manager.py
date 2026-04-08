@@ -446,7 +446,9 @@ class TypeDBManager[T: "TypeDBType"]:
         a unique match. If exactly one relation matches, we populate _iid.
         """
         type_name = self.model_class.get_type_name()
-        roles = getattr(self.model_class, "_roles", {})
+        # Use get_all_roles() to include inherited roles from parent relations.
+        # This method is only called for Relation models.
+        roles: dict[str, Any] = self.model_class.get_all_roles() if hasattr(self.model_class, "get_all_roles") else {}  # type: ignore[union-attr]
         all_attrs = self.model_class.get_all_attributes()
 
         # Build role players and nested match patterns
@@ -737,7 +739,9 @@ class TypeDBManager[T: "TypeDBType"]:
         grouped = group_results_by_iid(results)
 
         # Build role info for the extraction utilities
-        roles = getattr(self.model_class, "_roles", {})
+        # Use get_all_roles() to include inherited roles from parent relations.
+        # This method is only called for Relation models.
+        roles: dict[str, Any] = self.model_class.get_all_roles() if hasattr(self.model_class, "get_all_roles") else {}  # type: ignore[union-attr]
         role_info: dict[str, tuple[str, tuple[type, ...]]] = {}
         multi_player_roles: set[str] = set()
 

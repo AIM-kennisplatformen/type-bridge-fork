@@ -157,11 +157,39 @@ class SchemaScanner:
         return owned_attrs
 
     def scan_roles(self) -> dict[str, Role]:
-        """Scan class for Role definitions (Relation only)."""
-        roles = {}
-        annotations = getattr(self.cls, "__annotations__", {})
+        """Scan class for Role definitions (Relation only).
 
-        for key, hint in annotations.items():
+        Uses get_type_hints() to resolve annotations, which handles
+        ``from __future__ import annotations`` (PEP 563) where annotations
+        are stored as strings.  Raw ``__annotations__`` would contain strings
+        like ``"Role[Person]"`` and ``get_origin()`` on a string returns
+        ``None``, silently dropping every role.  This mirrors the approach
+        used by scan_attributes() for the same reason.
+        """
+        roles: dict[str, Role] = {}
+
+        # Only consider annotations defined directly on this class, not
+        # inherited ones — inherited roles belong to the parent relation
+        # and are handled by TypeDB's own subtype role inheritance.
+        direct_annotation_keys = set(getattr(self.cls, "__annotations__", {}).keys())
+
+        # Resolve annotations via get_type_hints() so that string
+        # annotations (from ``from __future__ import annotations``) are
+        # evaluated into real types.  Fall back to raw __annotations__
+        # when resolution fails (e.g. forward-reference not yet available).
+        hints: dict[str, Any]
+        try:
+            all_hints = get_type_hints(self.cls, include_extras=True)
+            # Filter to only direct annotations (exclude inherited ones)
+            hints = {k: v for k, v in all_hints.items() if k in direct_annotation_keys}
+        except Exception:
+            hints = {
+                k: v
+                for k, v in getattr(self.cls, "__annotations__", {}).items()
+                if k in direct_annotation_keys
+            }
+
+        for key, hint in hints.items():
             if not key.startswith("_") and key != "flags":
                 origin = get_origin(hint)
                 if origin is Role:

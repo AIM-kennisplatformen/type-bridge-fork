@@ -113,7 +113,8 @@ def build_relation_match_ast(
     role_player_nodes = []
 
     if role_players:
-        defined_roles = model_class._roles
+        # Use get_all_roles() to include inherited roles from parent relations
+        defined_roles = model_class.get_all_roles()
         for role_name, player_var in role_players.items():
             if role_name not in defined_roles:
                 raise ValueError(

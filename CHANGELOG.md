@@ -4,6 +4,18 @@ All notable changes to TypeBridge will be documented in this file.
 
 ## [Unreleased]
 
+### Bug Fixes
+
+#### Role scanning fails with `from __future__ import annotations` (PEP 563)
+- **`SchemaScanner.scan_roles()`** used raw `__annotations__` which contains strings under PEP 563. `get_origin()` on a string returns `None`, silently dropping every role. Relation schemas were emitted without any `relates` clauses.
+- Fixed by using `get_type_hints()` to resolve string annotations, consistent with how `scan_attributes()` already handles this.
+
+#### Inherited roles invisible to CRUD operations
+- **`Relation._roles`** only stored roles declared directly on the class. Child relations that inherit roles from a parent lost those roles in insert, fetch, update, and match operations.
+- Added **`Relation.get_all_roles()`** classmethod that traverses the MRO to collect all roles (including inherited), mirroring `get_all_attributes()`.
+- Updated the CRUD layer (`strategies.py`, `typedb_manager.py`, `patterns.py`, `role_lookup.py`) to use `get_all_roles()` where inherited roles must be visible.
+- Schema generation (`to_schema_definition()`, `to_typeql()`) correctly continues to use own-only roles — TypeDB handles subtype role inheritance at the database level.
+
 ## [1.4.2] - 2026-03-04
 
 ##### Rust Server — `type-bridge-server`
