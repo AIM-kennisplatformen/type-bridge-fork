@@ -16,6 +16,16 @@ All notable changes to TypeBridge will be documented in this file.
 - Updated the CRUD layer (`strategies.py`, `typedb_manager.py`, `patterns.py`, `role_lookup.py`) to use `get_all_roles()` where inherited roles must be visible.
 - Schema generation (`to_schema_definition()`, `to_typeql()`) correctly continues to use own-only roles — TypeDB handles subtype role inheritance at the database level.
 
+## [1.4.3] - 2026-04-05
+
+### Bug Fixes
+
+##### Rust Server — `type-bridge-server`
+- **fix**: `extract_crud_info()` now reports the write-target type for Match + Insert/Put queries (#121)
+
+##### Rust Core — `type-bridge-core-lib`
+- **refactor**: use idiomatic match guards in validation.rs
+
 ## [1.4.2] - 2026-03-04
 
 ##### Rust Server — `type-bridge-server`
