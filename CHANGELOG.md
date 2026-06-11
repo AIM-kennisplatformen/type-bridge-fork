@@ -4,6 +4,22 @@ All notable changes to TypeBridge will be documented in this file.
 
 ## [Unreleased]
 
+### Bug Fixes
+
+##### Python ORM
+- **Relation role inheritance (write path)** — fixed two bugs that broke writing
+  abstract relations with inherited roles:
+  - `SchemaScanner.scan_roles()` now resolves annotations via `get_type_hints()`,
+    so role definitions are detected under `from __future__ import annotations`
+    (PEP 563). Previously the raw string annotations made `get_origin()` return
+    `None`, silently dropping every role.
+  - Added `Relation.get_all_roles()` (MRO walk) and routed the CRUD/insert/match
+    paths through it, so a concrete relation that inherits its roles from an
+    abstract parent threads those role players into the generated TypeQL instead
+    of emitting an invalid empty role-player tuple (`insert () isa <type>;`).
+    Schema generation continues to use own-only roles since TypeDB handles
+    subtype role inheritance at the database level.
+
 ## [1.4.5] - 2026-05-21
 
 ### Bug Fixes

@@ -142,7 +142,8 @@ class RelationStrategy(ModelStrategy["Relation"]):
         from type_bridge.crud.types import is_multi_value_attribute
         from type_bridge.crud.utils import build_role_player_fetch_items
 
-        roles = getattr(model_class, "_roles", {})
+        # Use get_all_roles() to include inherited roles from parent relations
+        roles = model_class.get_all_roles()
         owned_attrs = model_class.get_all_attributes()
         base_type = model_class.get_type_name()
 
@@ -366,7 +367,8 @@ class RelationStrategy(ModelStrategy["Relation"]):
 
         # NOTE: to_ast uses a specific variable naming convention: f"${role_name}_{i}"
 
-        for role_name, _ in instance.__class__._roles.items():
+        # Use get_all_roles() so inherited role players are included in inserts
+        for role_name, _ in instance.__class__.get_all_roles().items():
             player_or_list = instance.__dict__.get(role_name)
             if player_or_list is not None:
                 players = player_or_list if isinstance(player_or_list, list) else [player_or_list]
@@ -409,7 +411,8 @@ class RelationStrategy(ModelStrategy["Relation"]):
         role_players: list[RolePlayer] = []
         entity_patterns: list[EntityPattern] = []
         owned_attrs = model_class.get_all_attributes()
-        roles = getattr(model_class, "_roles", {})
+        # Use get_all_roles() to include inherited roles in match queries
+        roles = model_class.get_all_roles()
 
         for field_name, value in filters.items():
             # Check if it's an attribute filter

@@ -338,7 +338,12 @@ class TestHydrateResults:
 
         from type_bridge.crud.has_lookup import _hydrate_results
 
-        prebuilt = LookupEmployment(name=SharedName("Engineer"), salary=Salary(100000))
+        prebuilt = LookupEmployment(
+            employee=LookupPerson(name=SharedName("Alice")),
+            employer=LookupCompany(name=SharedName("Acme")),
+            name=SharedName("Engineer"),
+            salary=Salary(100000),
+        )
         fake_manager = MagicMock()
         fake_manager.get = MagicMock(return_value=[prebuilt])
 
@@ -370,7 +375,11 @@ class TestHydrateResults:
 
         from type_bridge.crud.has_lookup import _hydrate_results
 
-        prebuilt = LookupEmployment(name=SharedName("Mocked"))
+        prebuilt = LookupEmployment(
+            employee=LookupPerson(name=SharedName("Alice")),
+            employer=LookupCompany(name=SharedName("Acme")),
+            name=SharedName("Mocked"),
+        )
         fake_manager = MagicMock()
         fake_manager.get = MagicMock(return_value=[prebuilt])
 

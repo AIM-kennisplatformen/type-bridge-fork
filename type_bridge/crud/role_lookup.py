@@ -52,7 +52,8 @@ def parse_role_lookup_filters(
         ValueError: If unknown role/attribute or invalid lookup operator
     """
     owned_attrs = model_class.get_all_attributes()
-    roles = model_class._roles
+    # Use get_all_roles() to include inherited roles from parent relations
+    roles = model_class.get_all_roles()
 
     attr_filters: dict[str, Any] = {}
     role_player_filters: dict[str, Any] = {}
@@ -150,7 +151,8 @@ def _parse_role_attribute_lookup(
     Raises:
         ValueError: If attribute not found or invalid lookup
     """
-    role = model_class._roles[role_name]
+    # Use get_all_roles() to find inherited roles too
+    role = model_class.get_all_roles()[role_name]
     player_types = role.player_entity_types
 
     # Handle special case: role__iid__in (IID is not an attribute)
