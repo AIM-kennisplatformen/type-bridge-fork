@@ -19,6 +19,13 @@ All notable changes to TypeBridge will be documented in this file.
     of emitting an invalid empty role-player tuple (`insert () isa <type>;`).
     Schema generation continues to use own-only roles since TypeDB handles
     subtype role inheritance at the database level.
+  - Construction-time validation enforces required cardinality for own-declared
+    roles only; inherited (and refined) roles are not demanded when building or
+    hydrating a subtype instance, while leaked class-level `RoleRef` defaults are
+    cleared across all roles so the write path stays clean.
+  - Relation fetch queries treat inherited roles as optional in the primary match
+    pattern (matched via `try` blocks), so a subtype instance that does not
+    populate a parent-declared role still matches and hydrates correctly.
 
 ## [1.4.5] - 2026-05-21
 

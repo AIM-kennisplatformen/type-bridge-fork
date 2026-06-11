@@ -143,7 +143,14 @@ class RelationStrategy(ModelStrategy["Relation"]):
         from type_bridge.crud.utils import build_role_player_fetch_items
 
         # Use get_all_roles() to include inherited roles from parent relations
+        # so inherited role players can still be fetched/hydrated.
         roles = model_class.get_all_roles()
+        # Roles declared directly on this relation. Only these are treated as
+        # mandatory in the primary match pattern; inherited roles are matched
+        # optionally (via try blocks) so that a subtype instance which does not
+        # populate a parent-declared role still matches. This mirrors role
+        # specialization, where a subtype need not fill every inherited role.
+        own_roles = model_class.get_roles()
         owned_attrs = model_class.get_all_attributes()
         base_type = model_class.get_type_name()
 
@@ -173,16 +180,22 @@ class RelationStrategy(ModelStrategy["Relation"]):
             )
 
         # Build match clause using isa! pattern for type variable binding
-        # This enables label($t) to fetch the actual type name
+        # This enables label($t) to fetch the actual type name.
+        # A role is mandatory in the primary pattern only when it is declared
+        # on this relation (own role) and required, or when it is explicitly
+        # constrained by a filter/order/expression. Inherited roles default to
+        # optional matching so subtype instances that don't populate a
+        # parent-declared role still match.
+        def _is_required(role_name: str, role: Any) -> bool:
+            if role_name in constrained_roles:
+                return True
+            return role_name in own_roles and not role.is_optional
+
         required_role_names = [
-            role_name
-            for role_name, role in roles.items()
-            if not role.is_optional or role_name in constrained_roles
+            role_name for role_name, role in roles.items() if _is_required(role_name, role)
         ]
         optional_role_names = [
-            role_name
-            for role_name, role in roles.items()
-            if role.is_optional and role_name not in constrained_roles
+            role_name for role_name, role in roles.items() if not _is_required(role_name, role)
         ]
 
         role_player_parts = [

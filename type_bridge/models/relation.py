@@ -155,7 +155,14 @@ class Relation(TypeDBType):
     @model_validator(mode="before")
     @classmethod
     def _normalize_unset_roles(cls, values: Any) -> Any:
-        """Prevent class-level RoleRef defaults from leaking into instances."""
+        """Prevent class-level RoleRef defaults from leaking into instances.
+
+        Normalizes across *all* roles (including inherited ones via
+        ``get_all_roles()``) so that an unset inherited role does not carry a
+        class-level ``RoleRef`` descriptor into the instance.  This is required
+        because the write/match paths iterate inherited roles; a leaked
+        ``RoleRef`` there would be mistaken for a real role player.
+        """
         if not isinstance(values, dict):
             return values
 
@@ -170,14 +177,25 @@ class Relation(TypeDBType):
 
     @model_validator(mode="after")
     def _validate_required_roles(self) -> Self:
-        """Reject missing role players for roles with required cardinality."""
+        """Reject missing role players for roles with required cardinality.
+
+        Required-role completeness is validated for *own-declared* roles only.
+        Inherited (and refined) roles are intentionally not enforced at
+        construction time — role players are optional when building or
+        hydrating a relation, and completeness is enforced at insert/match
+        time.  Leaked ``RoleRef`` defaults are still cleared for every role
+        (including inherited ones) so the write path stays clean.
+        """
         from type_bridge.fields.role import RoleRef
 
-        for role_name, role in self.__class__.get_all_roles().items():
-            value = self.__dict__.get(role_name)
-            if isinstance(value, RoleRef):
-                value = None
+        # Clear any leaked RoleRef defaults across all roles first.
+        for role_name in self.__class__.get_all_roles():
+            if isinstance(self.__dict__.get(role_name), RoleRef):
                 cast("dict[str, Any]", self.__dict__)[role_name] = None
+
+        # Enforce required cardinality only for own-declared roles.
+        for role_name, role in self.__class__._roles.items():
+            value = self.__dict__.get(role_name)
             if value is None and not role.is_optional:
                 raise ValueError(f"Role player '{role_name}' is required")
         return self
@@ -191,6 +209,7 @@ class Relation(TypeDBType):
         Returns:
             InsertClause containing statements
         """
+        from type_bridge.fields.role import RoleRef
         from type_bridge.query.ast import InsertClause, RelationStatement, Statement
         from type_bridge.query.ast import RolePlayer as AstRolePlayer
 
@@ -203,6 +222,9 @@ class Relation(TypeDBType):
         for role_name, role in self.__class__.get_all_roles().items():
             # Get the entity from the instance
             entity_or_list = self.__dict__.get(role_name)
+            # A leaked class-level RoleRef default is not a real player.
+            if isinstance(entity_or_list, RoleRef):
+                entity_or_list = None
             if entity_or_list is not None:
                 # Normalize to list for uniform handling
                 entities = entity_or_list if isinstance(entity_or_list, list) else [entity_or_list]
